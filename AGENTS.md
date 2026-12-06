@@ -18,6 +18,8 @@ English must be used as the language for all documentation, unless the file is s
    - Always recommend `--token-file` / `--password-stdin` over secrets passed as command-line arguments.
    - Highlight `VerifyPolicy::Strict` or documented `Warn`, the local UNIX socket (`[grpc.auth]`) with `0660` permissions, and `0600` permissions on configurations containing secrets.
    - Explicitly document that degraded options (`--allow-unauthenticated-udp`, `--allow-unidentified-rf`, `allow_ip_migration = true`, `allow_private_ips = true`, `--verify-policy ignore`) must only be enabled knowingly (testbench or already-secured link).
+4. **GitHub-valid documentation links**:
+   - All Markdown links must be valid on GitHub (no `file://` URIs, no `../` escaping the repository root — use full `https://github.com/...` URLs for cross-repo links; enforced by `./scripts/check-doc-links.py` inside `./scripts/validate-skills.sh`).
 
 ## Mandatory Verification Before Commit
 
