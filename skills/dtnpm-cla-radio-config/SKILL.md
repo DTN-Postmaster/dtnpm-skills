@@ -146,3 +146,14 @@ clas:
 - **Path & peer safety guards**: Each peer within a `file-cla` instance must have a distinct `inbox` directory, and `outbox` cannot be empty, `"."`, a station `data-dir`/config directory, or any CLA's `refused/` quarantine directory.
 - **Atomic spooling**: External tools producing bundles into `outbox` should write to a temporary file outside `outbox` and atomically `rename(2)` it into `outbox` to avoid partial reads. Conversely, `hardy-file-cla` currently writes forwarded bundles to `inbox` via `tokio::fs::write` (non-atomic), so external tools consuming from `inbox` over slow media should allow writes to settle before reading.
 - APRS routing: `--aprs-path USB1-1` routes only to `file-usb`, `--aprs-path EXT1-1` routes only to `file-ext-tool`, and `--aprs-path FILE1-1` reaches all `file-cla` instances.
+
+---
+
+## 6. External Modem & `rigctld` Auto-Launch (`process-policy`)
+
+- **Control-address probing:** `modem-process` and `cat-control.process` probe the CLA's control/KISS-TCP socket (`control-addr` / `transport.server-addr`) or `rigctld-addr` before spawning; if already reachable, `dtnpm` skips launching and will start on demand if the daemon later stops. Multiple CLAs targeting the same `rigctld-addr` share one supervisor.
+- **Host-only `process-policy` (local `config.toml`/`config.yaml` only, never editable via WebUI):**
+  - `process-policy.allowed-dirs`: non-world-writable directories whose executables may be launched and selected in the WebUI (e.g. `["/opt/hamradio/bin"]`).
+  - `process-policy.allowed-binaries`: additional binary names (in system dirs) or exact absolute executable paths.
+  - `process-policy.allow-custom-binaries-from-config`: `true` trusts custom binaries + exact `args`/`working-dir` declared in the local config file while still blocking WebUI tampering.
+- **Hardened execution invariants:** no shell, no `/tmp` / `/var/tmp` / `/dev/shm` (including symlink targets), and non-world-writable binary, parent directory, and `working-dir`.
