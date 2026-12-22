@@ -1,12 +1,12 @@
 ---
 name: dtnpm-cla-radio-config
 description: >-
-  Configures Convergence Layer Adapters (`tcpclv4`, `hqfbp`, `mercury-arq`, `cscl-bluetooth`, `ltp`, `file-cla`) inside `dtnpm` or standalone (`dtnpm-cla-hqfbp-kiss`, `dtnpm-cla-mercury-arq`, `dtnpm-cla-ltp-kiss`), including KISS TCP/Serial, Direwolf, Mercury TNC, Bluetooth RFCOMM/SPP (`DTN-Android-Messenger` CSCL-02), `esp-pdu-tnc` (ESP-NOW 250-byte MTU, RaptorQ vs Reed-Solomon encoding selection), half-duplex pacing, rate limits, file-based sneakernet/external-tool spooling, and explicit safety opt-ins (`--require-callsign`, `--allow-unidentified-rf`, `--allow-unauthenticated-udp`, `allow-ip-migration`). Use when wiring radio modems, KISS TNCs, Bluetooth SPP peers, UDP links, Hamnet TCPCLv4 peers, or filesystem bundle bridges.
+  Configures Convergence Layer Adapters (`tcpclv4`, `hqfbp`, `mercury-arq`, `cscl-bluetooth`, `aprs-kiss`, `ltp`, `file-cla`) inside `dtnpm` or standalone (`dtnpm-cla-hqfbp-kiss`, `dtnpm-cla-mercury-arq`, `dtnpm-cla-ltp-kiss`), including KISS TCP/Serial, Direwolf, APRS/AX.25 messaging & SenML ingress (`dtn.aprs.ingress` Rego policy), Mercury TNC, Bluetooth RFCOMM/SPP (`DTN-Android-Messenger` CSCL-02), `esp-pdu-tnc` (ESP-NOW 250-byte MTU, RaptorQ vs Reed-Solomon encoding selection), half-duplex pacing, rate limits, file-based sneakernet/external-tool spooling, and explicit safety opt-ins (`--require-callsign`, `--allow-unidentified-rf`, `--allow-unauthenticated-udp`, `allow-ip-migration`). Use when wiring radio modems, KISS TNCs, APRS gateways, Bluetooth SPP peers, UDP links, Hamnet TCPCLv4 peers, or filesystem bundle bridges.
 ---
 
 # Radio & Network CLA Configuration (`dtnpm-cla-*`)
 
-This skill covers configuring the five Convergence Layer Adapter (CLA) families in the `dtn-postmaster` ecosystem, either in integrated mode (`[[clas]]` inside `dtnpm`) or as a standalone daemon over gRPC/UDS.
+This skill covers configuring the Convergence Layer Adapter (CLA) families in the `dtn-postmaster` ecosystem (`tcpclv4`, `hqfbp`, `mercury-arq`, `cscl-bluetooth`, `aprs-kiss`, `ltp`, `file-cla`), either in integrated mode (`[[clas]]` inside `dtnpm`) or as a standalone daemon over gRPC/UDS.
 
 ## 1. TCPCLv4 over Hamnet / 44Net / Internet
 
@@ -134,6 +134,54 @@ ack-max-retries = 3
 mac = "04:29:2E:CF:DF:B4"
 node-id = "dtn://f4jxq-15/"
 enabled = true
+```
+
+## 3c. APRS/AX.25 over Direwolf KISS TCP (`dtnpm-cla-aprs-kiss`)
+
+Embedded as a library-only CLA in `dtnpm` under the `cla-aprs` feature (included in `desktop` and `node-headless`) with `type = "aprs-kiss"` (or `"aprs"`). Connects to a Direwolf KISS TCP TNC (`127.0.0.1:8001`, zero unsolicited KISS control frames) using AX.25 UI (`Control 0x03`, `PID 0xF0`), experimental tocall `APZDTN`, and configurable `tx-path` (up to 8 hops).
+
+- **Phase 1 — Bidirectional APRS Messaging <-> `/chat`**:
+  - Inbound `:ADDR9    :text{msgno` frames matching `local-callsigns` route to `local-target-eid`; frames whose final unrepeated digipeater alias is `"DTN"` forward to `dtn://<addressee_dtn_node>/chat`.
+  - Registers a single virtual gateway peer `dtn://aprs-gw/` (`gateway-eid`) carrying the canonical `APRS` alias (for explicit `[[routes]]`, `explicit-destinations`, or Block 200 `APRS1-1` trajectories). Bare callsigns in `explicit-destinations` (e.g. `"F4ABC-7"`) map to `dtn://f4abc-7/chat` while active and withdraw cleanly when paused/disabled.
+  - Outbound UTF-8 `/chat` payloads are transliterated to printable 7-bit ASCII (`<= 67` bytes, no RF fragmentation; `{`, `|`, `~` stripped).
+  - Pre-policy guards enforce anti-echo, `ack`/`rej` filtering and `{msgno}` retry correlation (`tx-retry-delays-secs = [15, 30, 60]`), bounded `(kind, src, dst, msgno, hash)` deduplication (`dedup-ttl-secs = 120`, `dedup-max-entries = 1024`), and shared RF leaky-bucket pacing (`rate-limit-bytes-per-sec = 120`, `burst-capacity-bytes = 256`).
+  - Inbound APRS frames have no cryptographic BPSec signature and are **never** signed with the local station key; BPSec verification policy (`policy = "warn"`, the default) is configured in `<data-dir>/keystore.toml` or via WebUI **Station -> BPSec Security** to ingest them with the unsigned badge (`policy = "strict"` drops them fail-closed).
+- **Phase 2 — Opt-In APRS Weather & Telemetry -> RFC 8428 SenML**:
+  - Disabled by default (`senml-target-eid` unset). Set `senml-target-eid = "dtn://<station>/senml"` to convert APRS 1.01 Ch. 12 weather reports (positionless `_` and position-prefixed `!`/`=`/`/`/`@` with `_` symbol, imperial -> SI units) and Ch. 13 telemetry (`T#seq,a1..a5,bits` calibrated with per-station bounded `PARM.`/`UNIT.`/`EQNS.`/`BITS.` metadata) into RFC 8428 SenML JSON (`"bn": "urn:dev:aprs:<CALLSIGN>:"`).
+  - Broadcast sensor packets unconditionally enforce `send_ack = false`.
+- **Pre-Bundle `package dtn.aprs.ingress` & Upstream Rego Filtering**:
+  - Evaluates `data.dtn.aprs.ingress.decision` before bundle creation (embedded fail-closed default or external `ingress-policy-path`) with `#[serde(deny_unknown_fields)]`, strictly separated from `dtn.routing` (no `next_hop`/`peer_id`/`cla`), and clamped by non-bypassable Rust anti-amplification ceilings (`max-spray-quota = 4`, `max-lifetime-secs = 3600`, `max-hop-limit = 8`).
+  - Upstream `dtn.routing` excludes `aprs-kiss` peers from Spray-and-Wait by default (`aprs_snw_allowed_peers` opt-in), and `dtn.egress` admits only `/chat` bundles `<= 67` bytes (`SKIP` otherwise).
+
+`config.toml` (`[[clas]]` with `type = "aprs-kiss"`):
+
+```toml
+# BPSec verification policy (`policy = "warn"`, the default) is configured in
+# `<data-dir>/keystore.toml` or via WebUI **Station -> BPSec Security**.
+
+[[clas]]
+name = "aprs0"
+type = "aprs-kiss"
+enabled = true
+aliases = ["2M", "VHF"]
+kiss-addr = "127.0.0.1:8001"
+kiss-port = 0
+callsign = "N0CALL-10"
+tocall = "APZDTN"
+tx-path = ["WIDE1-1", "WIDE2-1"]
+gateway-eid = "dtn://aprs-gw/"
+local-callsigns = ["N0CALL", "N0CALL-10"]
+local-target-eid = "dtn://n0call-10/chat"
+explicit-destinations = ["F4ABC-7"]
+# Opt-in Phase 2 Weather & Telemetry -> SenML JSON
+# senml-target-eid = "dtn://n0call-10/senml"
+# Optional custom pre-bundle Rego policy (`package dtn.aprs.ingress`)
+# ingress-policy-path = "/etc/dtnpm/aprs_ingress.rego"
+max-spray-quota = 4
+max-lifetime-secs = 3600
+max-hop-limit = 8
+rate-limit-bytes-per-sec = 120
+burst-capacity-bytes = 256
 ```
 
 ## 4. LTP (RFC 5326 / RFC 7122) over UDP or KISS (`dtnpm-cla-ltp-kiss`)
