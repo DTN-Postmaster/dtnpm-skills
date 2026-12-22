@@ -1,7 +1,7 @@
 ---
 name: dtnpm-cla-radio-config
 description: >-
-  Configures Convergence Layer Adapters (`tcpclv4`, `hqfbp`, `mercury-arq`, `ltp`, `file-cla`) inside `dtnpm` or standalone (`dtnpm-cla-hqfbp-kiss`, `dtnpm-cla-mercury-arq`, `dtnpm-cla-ltp-kiss`), including KISS TCP/Serial, Direwolf, Mercury TNC, `esp-pdu-tnc` (ESP-NOW 250-byte MTU, RaptorQ vs Reed-Solomon encoding selection), half-duplex pacing, rate limits, file-based sneakernet/external-tool spooling, and explicit safety opt-ins (`--require-callsign`, `--allow-unidentified-rf`, `--allow-unauthenticated-udp`, `allow-ip-migration`). Use when wiring radio modems, KISS TNCs, UDP links, Hamnet TCPCLv4 peers, or filesystem bundle bridges.
+  Configures Convergence Layer Adapters (`tcpclv4`, `hqfbp`, `mercury-arq`, `cscl-bluetooth`, `ltp`, `file-cla`) inside `dtnpm` or standalone (`dtnpm-cla-hqfbp-kiss`, `dtnpm-cla-mercury-arq`, `dtnpm-cla-ltp-kiss`), including KISS TCP/Serial, Direwolf, Mercury TNC, Bluetooth RFCOMM/SPP (`DTN-Android-Messenger` CSCL-02), `esp-pdu-tnc` (ESP-NOW 250-byte MTU, RaptorQ vs Reed-Solomon encoding selection), half-duplex pacing, rate limits, file-based sneakernet/external-tool spooling, and explicit safety opt-ins (`--require-callsign`, `--allow-unidentified-rf`, `--allow-unauthenticated-udp`, `allow-ip-migration`). Use when wiring radio modems, KISS TNCs, Bluetooth SPP peers, UDP links, Hamnet TCPCLv4 peers, or filesystem bundle bridges.
 ---
 
 # Radio & Network CLA Configuration (`dtnpm-cla-*`)
@@ -98,6 +98,43 @@ dtnpm-cla-mercury-arq \
 ```
 
 Explicit opt-in option for testbench without a valid callsign: `--allow-unidentified-rf`.
+
+## 3b. Bluetooth RFCOMM/SPP CSCL-02 (`dtnpm-cla-cscl-bluetooth`)
+
+Embedded in `dtnpm` under the `cla-bluetooth` feature (included in `desktop`) for exchanging BPv7 bundles over Bluetooth Classic SPP (`00001101-0000-1000-8000-00805f9b34fb`) using CSCL-02 (`dtnpm-cscl`), including interoperability with `DTN-Android-Messenger`.
+
+Pair and trust the remote device before use:
+
+```bash
+bluetoothctl power on
+bluetoothctl pair <PEER_MAC>
+bluetoothctl trust <PEER_MAC>
+```
+
+`config.toml` (`[[clas]]` with `type = "cscl-bluetooth"`):
+
+```toml
+[[clas]]
+name = "bt0"
+type = "cscl-bluetooth"
+enabled = true
+listen = true
+require-authentication = true
+max-sessions = 16
+connect-timeout = "30s"
+session-idle-close = "25s"
+
+[clas.cscl]
+local-mru = 16384
+ack-enabled = true
+ack-rto = "15s"
+ack-max-retries = 3
+
+[[clas.peers]]
+mac = "04:29:2E:CF:DF:B4"
+node-id = "dtn://f4jxq-15/"
+enabled = true
+```
 
 ## 4. LTP (RFC 5326 / RFC 7122) over UDP or KISS (`dtnpm-cla-ltp-kiss`)
 
