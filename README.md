@@ -9,7 +9,7 @@ Catalog of skills (`SKILL.md`) intended for operators, amateur radio operators, 
 | Skill | Directory | Role |
 | --- | --- | --- |
 | `dtnpm-station-setup` | `skills/dtnpm-station-setup/SKILL.md` | Setting up a `dtnpm` station (`init`, `generate-config`, Cargo profiles, TOML/YAML, storage & quotas, routing, WebUI) |
-| `dtnpm-cla-radio-config` | `skills/dtnpm-cla-radio-config/SKILL.md` | Configuring RF and network adapters (`hqfbp` KISS, `mercury-arq`, `ltp` UDP/KISS, `tcpclv4`) and explicit opt-ins |
+| `dtnpm-cla-radio-config` | `skills/dtnpm-cla-radio-config/SKILL.md` | Configuring RF, Bluetooth, and network adapters (`hqfbp` KISS, `mercury-arq`, `cscl-bluetooth`, `ltp` UDP/KISS, `tcpclv4`) and explicit opt-ins |
 | `dtnpm-cli-utilities` | `skills/dtnpm-cli-utilities/SKILL.md` | CLI utilities manual (`dtnsend`, `dtnprint`, `dtnping`, `dtnfiles`, `dtnquery`, `dtntrigger`, `dtnforward`, `dtnbib`, `hdy-stats`, `dtnbasket`, `dtnbasket-cli`) |
 | `dtnpm-iam-bpsec-security` | `skills/dtnpm-iam-bpsec-security/SKILL.md` | IAM & BPSec security (`dtnpm user`, `dtnpm token`, `[grpc.auth]` UDS, `[auth]` proxy/local, `keystore.toml`, signing/verification) |
 | `dtnpm-systemd-deployment-diagnostics` | `skills/dtnpm-systemd-deployment-diagnostics/SKILL.md` | Hardened systemd deployment (`dtnpm.service`), `0600`/`0700` permissions, YunoHost/Nginx reverse proxy, diagnostics (`dtnquery`, `hdy-stats`, `journalctl`) |
